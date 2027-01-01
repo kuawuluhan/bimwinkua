@@ -1,0 +1,348 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aplikasi Bimwin KUA</title>
+<style>
+:root{--hijau:#006b3f;--tua:#00482b;--emas:#d4a017}
+*{box-sizing:border-box}body{margin:0;background:#f1f5f2;color:#1d2b24;font:15px/1.45 'Segoe UI',Roboto,Arial,sans-serif}
+header{display:flex;gap:14px;align-items:center;padding:18px max(16px,calc(50% - 360px));background:linear-gradient(135deg,var(--tua),var(--hijau));color:#fff;border-bottom:5px solid var(--emas)}
+header img{height:60px}header b{display:block;font-size:20px}header span{font-size:13px;opacity:.9}header small{display:block;color:#f5d676;font-weight:600;letter-spacing:.5px}
+main{max-width:752px;margin:0 auto;padding:16px}
+main>label,details{display:block;background:#fff;border-radius:14px;padding:14px 16px;margin:0 0 12px;box-shadow:0 2px 10px rgba(0,72,43,.09)}
+label{font-weight:600;color:var(--tua)}
+input,select,textarea{display:block;width:100%;margin:6px 0 10px;padding:11px 12px;font:inherit;font-weight:400;color:#1d2b24;background:#fbfdfc;border:1px solid #cddbd3;border-radius:10px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--emas);border-color:transparent}
+input::file-selector-button{border:0;border-radius:8px;padding:8px 14px;margin-right:10px;background:#e3f1ea;color:var(--tua);font-weight:600}
+main>label input,main>label select{margin-bottom:0}
+summary{cursor:pointer;font-weight:700;color:var(--tua);font-size:16px}details[open]>summary{margin-bottom:10px}
+details details{box-shadow:none;border:1px solid #dde8e2;border-left:4px solid var(--hijau);border-radius:10px;margin-bottom:8px}details details summary{font-size:14px}
+button{font:inherit;font-weight:600;padding:11px 16px;margin:4px 4px 4px 0;border:1px solid var(--hijau);border-radius:10px;background:#fff;color:var(--hijau);cursor:pointer}
+button:active{transform:scale(.97)}
+.u{background:linear-gradient(135deg,var(--hijau),var(--tua));color:#fff;border:0;width:100%;padding:14px;margin-bottom:12px;box-shadow:0 4px 12px rgba(0,107,63,.3)}
+#hapusTgl{border-color:#c0392b;color:#c0392b}#status{font-size:13px;color:var(--tua)}
+#pesan{position:sticky;bottom:8px;white-space:pre-wrap;background:#fff6d6;border-left:5px solid var(--emas);border-radius:10px;padding:10px 14px;margin-top:10px}#pesan:empty{display:none}
+footer{text-align:center;font-size:12px;color:#6b7d73;padding:14px}
+</style>
+<header><img src="logo.png" alt="" onerror="this.remove()"><div><small>KEMENTERIAN AGAMA REPUBLIK INDONESIA</small><b>Bimbingan Perkawinan</b><span>KUA Kecamatan Wuluhan, Kabupaten Jember</span></div></header>
+<main>
+<label>Ambil file data dari SIMKAH (atau file cadangan)<input type="file" id="impor" accept=".json" multiple></label>
+<label>Tanggal bimbingan<select id="tgl"></select></label>
+<label>Fasilitator<select id="fas"></select></label>
+<details open><summary>Peserta <span id="jumlah"></span></summary><div id="daftar"></div><button id="tambah">+ Tambah pasangan</button> <button id="hapusTgl">Hapus tanggal ini</button></details>
+<button class="u" id="excel">Buat Daftar Hadir (Excel)</button>
+<details><summary>Surat Undangan</summary><label>Nomor urut<input type="number" id="urut"></label><label>Tanggal surat<input type="date" id="tanggalSurat"></label><label>Waktu<input type="time" id="waktu" value="08:00"></label><button class="u" id="undang">Buat Undangan (Word)</button></details>
+<details><summary>Pengaturan</summary><label>Fasilitator, satu per baris: Nama - NIP<textarea id="sFas" rows="6"></textarea></label><label>Nama Kepala KUA<input id="sKepala"></label><label>NIP Kepala KUA<input id="sNip"></label><label>Kecamatan<input id="sKua"></label><label>Kode surat<input id="sKode"></label><p>Nama di surat undangan mengikuti file format Word.</p><label>Ganti format undangan (.docx)<input type="file" id="format" accept=".docx"></label><button id="simpanAtur">Simpan Pengaturan</button></details>
+<details><summary>Google Sheets (dipakai bersama)</summary><label>Kata sandi (kosongkan bila tidak dipakai)<input type="password" id="gSandi"></label><button id="gSimpan">Simpan &amp; Sambungkan</button></details>
+<button id="sinkron">Sinkronkan</button> <span id="status"></span><br>
+<button id="cadang">Unduh Cadangan</button>
+<div id="pesan"></div>
+</main>
+<footer>Ikhlas Beramal · KUA Wuluhan</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script>
+const $ = x => document.getElementById(x);
+const lapor = x => { $('pesan').textContent = x; };
+const rapi = x => String(x ?? '').trim().toUpperCase();
+const tanggal = x => { const m = String(x ?? '').match(/^(\d{4})-(\d\d)-(\d\d)/); return m ? new Date(Date.UTC(m[1], m[2] - 1, m[3])) : ''; };
+const baca = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+const tulisSimpan = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { lapor('PERHATIAN: tidak bisa menyimpan di perangkat ini. Unduh Cadangan sebelum menutup.'); } };
+const data = baca('bimwin_data', {});
+const atur = baca('bimwin_atur', { fas: '', kepala: '', nip: '', kua: 'Wuluhan', kode: 'Kua.35.32.25/OT.01' });
+let KUA, KEPALA, NIP_KEPALA;
+const muatExcel = async () => { if (!window.ExcelJS) throw new Error('Butuh internet untuk membuat Excel'); };
+  async function cetak(peserta, tglBimbingan, fas) {
+    await muatExcel();
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Daftar Hadir', { pageSetup: { paperSize: 5, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '6:6', margins: { left: .3, right: .3, top: .5, bottom: .5, header: .2, footer: .2 } } });
+    ws.columns = [6, 15, 36, 55, 16, 15, 21, 17, 26, 24].map(width => ({ width }));
+    ['DAFTAR HADIR', 'PESERTA BIMBINGAN PERKAWINAN CALON PENGANTIN MANDIRI', rapi(tglBimbingan), 'DI KUA ' + KUA].forEach((t, i) => {
+      ws.mergeCells(i + 1, 1, i + 1, 10);
+      Object.assign(ws.getCell(i + 1, 1), { value: t, font: { name: 'Arial', bold: true, size: 14 }, alignment: { horizontal: 'center' } });
+    });
+    const garis = { style: 'thin' };
+    const tulis = (r, isi, tebal) => isi.forEach((v, i) => {
+      const c = ws.getCell(r, i + 1);
+      c.value = v; c.font = { name: 'Arial', bold: tebal, size: 11 };
+      c.border = { top: garis, bottom: garis, left: garis, right: garis };
+      c.alignment = { vertical: 'middle', wrapText: true, horizontal: tebal || i < 2 ? 'center' : 'left' };
+      if (v instanceof Date) c.numFmt = 'dd-mm-yyyy';
+    });
+    tulis(6, ['No', 'Akad Nikah', 'Nama Lengkap', 'Alamat Lengkap', 'Tempat Lahir', 'Tanggal Lahir', 'NIK', 'No Tlp/Hp', 'Email', 'Tanda Tangan'], true);
+    let r = 7, no = 1;
+    for (const d of peserta) {
+      for (const [p, akad] of [[d.suami, tanggal(d.akad)], [d.istri, '']]) {
+        tulis(r, [no, akad, p.nama, p.alamat, p.tempat, tanggal(p.lahir), p.nik, '', '', no]);
+        ws.getCell(r, 10).alignment = { vertical: 'middle', horizontal: no % 2 ? 'left' : 'center' };
+        ws.getRow(r).height = 33;
+        r++; no++;
+      }
+    }
+    const ttd = (baris, kiri, kanan) => { ws.getCell(baris, 3).value = kiri; ws.getCell(baris, 8).value = kanan; };
+    ws.getCell(r + 1, 8).value = 'Mengetahui,';
+    ttd(r + 2, 'Fasilitator', 'Kepala KUA Kecamatan ' + KUA[0] + KUA.slice(1).toLowerCase());
+    ttd(r + 7, fas.nama, KEPALA);
+    ttd(r + 8, 'NIP. ' + fas.nip, 'NIP. ' + NIP_KEPALA);
+
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()]));
+    a.download = 'Daftar Hadir Peserta Bimbingan Perkawinan Calon Pengantin Mandiri, ' + rapi(tglBimbingan).toLowerCase().replace(/\b[a-z]/g, h => h.toUpperCase()) + '.xlsx';
+    a.click();
+    lapor('Selesai: ' + peserta.length + ' pasangan masuk Excel.');
+  };
+  // ====== SURAT UNDANGAN (mengisi file Word milik KUA) ======
+  let KODE_SURAT = 'Kua.35.32.25/OT.01';
+  const KUNCI_SURAT = 'absensi_format_undangan';
+  const FORMAT_BAWAAN = '';
+  const BULAN_SURAT = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  const tglSurat = ymd => { const [t, b, h] = ymd.split('-').map(Number); return { teks: h + ' ' + BULAN_SURAT[b - 1] + ' ' + t, bulan: b, tahun: t }; };
+  const judulKata = x => String(x).toLowerCase().replace(/(^|[\s\/.(-])([a-z])/g, (m, a, h) => a + h.toUpperCase()).replace(/\b(Rt|Rw)\b/g, m => m.toUpperCase());
+  const alamatSurat = a => {
+    const bagian = judulKata(a).split(', ');
+    if (bagian.length >= 4 && !/^(Kab|Kota)\b/.test(bagian.at(-1))) bagian[bagian.length - 1] = 'Kab. ' + bagian.at(-1);
+    return bagian.join(', ');
+  };
+
+  const crc32 = data => { let c = -1; for (const x of data) { c ^= x; for (let i = 0; i < 8; i++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); } return (c ^ -1) >>> 0; };
+
+  // File .docx adalah zip: ambil daftar isinya
+  function bukaZip(buf) {
+    const v = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+    let e = buf.length - 22;
+    while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error('file bukan .docx yang valid');
+    const isi = [];
+    let p = v.getUint32(e + 16, true);
+    for (let i = 0; i < v.getUint16(e + 10, true); i++) {
+      const panjang = v.getUint16(p + 28, true), lokal = v.getUint32(p + 42, true);
+      const mulai = lokal + 30 + v.getUint16(lokal + 26, true) + v.getUint16(lokal + 28, true);
+      isi.push({
+        nama: new TextDecoder().decode(buf.subarray(p + 46, p + 46 + panjang)),
+        cara: v.getUint16(p + 10, true), crc: v.getUint32(p + 16, true), asli: v.getUint32(p + 24, true),
+        data: buf.subarray(mulai, mulai + v.getUint32(p + 20, true))
+      });
+      p += 46 + panjang + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+    }
+    return isi;
+  }
+
+  function tutupZip(isi) {
+    const potongan = [], daftar = [];
+    let posisi = 0;
+    for (const f of isi) {
+      const nama = new TextEncoder().encode(f.nama);
+      const kepala = (ukuran, tanda) => { const b = new Uint8Array(ukuran); const v = new DataView(b.buffer); v.setUint32(0, tanda, true); return [b, v]; };
+      const [l, lv] = kepala(30, 0x04034b50), [c, cv] = kepala(46, 0x02014b50);
+      for (const [v, geser] of [[lv, 4], [cv, 6]]) {
+        v.setUint16(geser, 20, true); v.setUint16(geser + 4, f.cara, true);
+        v.setUint16(geser + 8, 33, true); v.setUint32(geser + 10, f.crc, true);
+        v.setUint32(geser + 14, f.data.length, true); v.setUint32(geser + 18, f.asli, true);
+        v.setUint16(geser + 22, nama.length, true);
+      }
+      cv.setUint16(4, 20, true); cv.setUint32(42, posisi, true);
+      potongan.push(l, nama, f.data); daftar.push(c, nama);
+      posisi += 30 + nama.length + f.data.length;
+    }
+    const akhir = new Uint8Array(22), av = new DataView(akhir.buffer);
+    av.setUint32(0, 0x06054b50, true); av.setUint16(8, isi.length, true); av.setUint16(10, isi.length, true);
+    av.setUint32(12, daftar.reduce((n, x) => n + x.length, 0), true); av.setUint32(16, posisi, true);
+    return new Blob([...potongan, ...daftar, akhir], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  }
+
+  async function undangan(peserta, opsi) {
+    const simpanan = (localStorage.getItem(KUNCI_SURAT) || FORMAT_BAWAAN);
+    if (!simpanan) return lapor('Pilih dulu file Word format undangan.');
+    const zip = bukaZip(Uint8Array.from(atob(simpanan), c => c.charCodeAt(0)));
+    const berkas = zip.find(f => f.nama === 'word/document.xml');
+    let xml = berkas.cara === 0 ? new TextDecoder().decode(berkas.data)
+      : await new Response(new Blob([berkas.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+
+    const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    const dok = new DOMParser().parseFromString(xml, 'application/xml');
+    const badan = dok.getElementsByTagNameNS(W, 'body')[0];
+    const teksDari = n => [...n.getElementsByTagNameNS(W, 't')];
+    const tulisan = n => teksDari(n).map(t => t.textContent).join('');
+    // ganti isi mulai dari potongan teks ke-i, sisanya dikosongkan
+    const isiTeks = (n, i, nilai) => teksDari(n).slice(i).forEach((t, k) => { t.textContent = k ? '' : nilai; t.setAttribute('xml:space', 'preserve'); });
+    const isiTitikDua = (p, nilai) => { const i = teksDari(p).findIndex(t => t.textContent.trim().startsWith(':')); if (i < 0) throw new Error('tanda ":" tidak ditemukan pada baris ' + tulisan(p)); isiTeks(p, i, ': ' + nilai); };
+
+    const cetakan = [...badan.children].filter(n => n.localName !== 'sectPr');
+    const sect = [...badan.children].find(n => n.localName === 'sectPr');
+    const cari = (nama, cocok) => { const i = cetakan.findIndex(cocok); if (i < 0) throw new Error('bagian "' + nama + '" tidak ditemukan di format surat'); return i; };
+    const iKop = cari('Nomor', n => n.localName === 'tbl' && /Nomor\s*:/.test(tulisan(n)));
+    const iKepada = cari('Kepada Yth', n => /Kepada\s*Yth/i.test(tulisan(n)));
+    const iNama = cari('tabel nama', (n, i) => n.localName === 'tbl' && i > iKepada);
+    const iHari = cari('Hari/tanggal', n => /^\s*Hari\s*\/\s*tanggal/i.test(tulisan(n)));
+    const iWaktu = cari('Waktu', n => /^\s*Waktu/i.test(tulisan(n)));
+
+    const tgl = tglSurat(opsi.tanggalSurat);
+    const nomor = 'B-' + opsi.urut + '/' + KODE_SURAT + '/' + tgl.bulan + '/' + tgl.tahun;
+    badan.textContent = '';
+    peserta.forEach((d, urutan) => {
+      const salinan = cetakan.map(n => n.cloneNode(true));
+      const sel = [...salinan[iKop].getElementsByTagNameNS(W, 'tc')];
+      const barisNomor = [...sel[0].getElementsByTagNameNS(W, 'p')].find(p => /^\s*Nomor/.test(tulisan(p)));
+      const titik = teksDari(barisNomor).findIndex(t => t.textContent.includes(':'));
+      isiTeks(barisNomor, titik + 1, nomor);
+      isiTeks(sel[1], 0, 'Jember, ' + tgl.teks);
+      const baris = salinan[iNama].getElementsByTagNameNS(W, 'tr');
+      [d.suami, d.istri].forEach((o, k) => {
+        const kolom = baris[k].getElementsByTagNameNS(W, 'tc');
+        isiTeks(kolom[0], 0, o.nama);
+        isiTeks(kolom[1], 0, alamatSurat(o.alamat));
+      });
+      isiTitikDua(salinan[iHari], opsi.hari);
+      isiTitikDua(salinan[iWaktu], opsi.waktu + ' WIB');
+      if (urutan) {
+        const jeda = new DOMParser().parseFromString('<w:p xmlns:w="' + W + '"><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>', 'application/xml');
+        badan.appendChild(dok.importNode(jeda.documentElement, true));
+      }
+      salinan.forEach(n => badan.appendChild(n));
+    });
+    if (sect) badan.appendChild(sect);
+
+    let id = 1;
+    xml = new XMLSerializer().serializeToString(dok)
+      .replace(/ (wp14:anchorId|wp14:editId|w14:paraId|w14:textId)="[^"]*"/g, '')
+      .replace(/<w:bookmark(Start|End)\b[^>]*\/>/g, '')
+      .replace(/(<wp:docPr\b[^>]*?\bid=")\d+"/g, (m, a) => a + (id++) + '"');
+    const data = new TextEncoder().encode(xml.startsWith('<?xml') ? xml : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + xml);
+    Object.assign(berkas, { data, cara: 0, asli: data.length, crc: crc32(data) });
+
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(tutupZip(zip));
+    a.download = 'Undangan Bimbingan Perkawinan, ' + judulKata(opsi.hari) + '.docx';
+    a.click();
+    lapor('Selesai: ' + peserta.length + ' surat undangan, nomor ' + nomor);
+  }
+
+
+const fasilitator = () => atur.fas.split('\n').filter(x => x.trim()).map(x => { const [nama, nip = ''] = x.split(' - '); return { nama: nama.trim(), nip: nip.trim() }; });
+function pakaiAtur() {
+  KUA = rapi(atur.kua); KEPALA = atur.kepala; NIP_KEPALA = atur.nip; KODE_SURAT = atur.kode;
+  $('sFas').value = atur.fas; $('sKepala').value = atur.kepala; $('sNip').value = atur.nip; $('sKua').value = atur.kua; $('sKode').value = atur.kode;
+  $('fas').length = 0; fasilitator().forEach((f, i) => $('fas').add(new Option(f.nama, i)));
+}
+const label = k => tanggal(k).toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const simpan = () => { tulisSimpan('bimwin_data', data); sinkron(); };
+// ====== Google Sheets: yang dikirim hanya perubahan sejak sinkron terakhir ======
+let terakhirSama = baca('bimwin_sinkron', {}), sibukSinkron = false, ulangi = false;
+const petakan = d => { const h = {}; for (const [tgl, s] of Object.entries(d)) { const { peserta, ...isi } = s; h[tgl] = { isi: JSON.stringify(isi), p: Object.fromEntries(peserta.map(x => [x.no, JSON.stringify(x)])) }; } return h; };
+async function sinkron() {
+  const g = baca('bimwin_sheets', null);
+  if (!g) return;
+  if (sibukSinkron) { ulangi = true; return; }
+  sibukSinkron = true; $('status').textContent = 'Menyinkronkan...';
+  const kirim = petakan(data), ubah = [], hapus = [], meta = [];
+  for (const [tgl, s] of Object.entries(kirim)) {
+    const lama = terakhirSama[tgl] || { p: {} };
+    for (const [no, j] of Object.entries(s.p)) if (lama.p[no] !== j) ubah.push({ tgl, d: JSON.parse(j) });
+    if (lama.isi !== s.isi) meta.push({ tgl, isi: JSON.parse(s.isi) });
+  }
+  for (const [tgl, s] of Object.entries(terakhirSama)) for (const no of Object.keys(s.p)) if (!kirim[tgl]?.p[no]) hapus.push({ tgl, no });
+  try {
+    const res = await fetch(g.url, { method: 'POST', body: JSON.stringify({ sandi: g.sandi, ubah, hapus, meta }) });
+    const j = await res.json();
+    if (j.galat) throw new Error(j.galat);
+    // jika ada perubahan selama menunggu, jangan ditimpa: kirim ulang dulu
+    if (JSON.stringify(petakan(data)) !== JSON.stringify(kirim)) ulangi = true;
+    else {
+      const beda = JSON.stringify(petakan(j.data)) !== JSON.stringify(kirim);
+      for (const k of Object.keys(data)) delete data[k];
+      Object.assign(data, j.data);
+      terakhirSama = petakan(data);
+      tulisSimpan('bimwin_sinkron', terakhirSama); tulisSimpan('bimwin_data', data);
+      if (beda) tampil();
+    }
+    $('status').textContent = '✔ Tersinkron ' + new Date().toLocaleTimeString('id-ID');
+  } catch (e) { $('status').textContent = '✖ Belum tersinkron: ' + e.message; ulangi = false; }
+  sibukSinkron = false;
+  if (ulangi) { ulangi = false; sinkron(); }
+}
+function tampil(pilih = $('tgl').value) {
+  $('tgl').length = 0;
+  Object.keys(data).sort().reverse().forEach(k => $('tgl').add(new Option(label(k), k)));
+  if (data[pilih]) $('tgl').value = pilih;
+  const sesi = data[$('tgl').value];
+  $('daftar').textContent = '';
+  $('jumlah').textContent = sesi ? '(' + sesi.peserta.length + ' pasang)' : '';
+  if (!sesi) return;
+  const i = fasilitator().findIndex(f => f.nama === sesi.nama);
+  if (i >= 0) $('fas').value = i;
+  for (const k of ['urut', 'tanggalSurat', 'waktu']) $(k).value = sesi[k] || (k === 'waktu' ? '08:00' : '');
+  sesi.peserta.forEach((d, n) => {
+    const kartu = document.createElement('details'), judul = document.createElement('summary');
+    const beriJudul = () => { judul.textContent = (n + 1) + '. ' + d.suami.nama + ' & ' + d.istri.nama; };
+    beriJudul(); kartu.append(judul);
+    const isian = (teks, obj, kunci, jenis = 'text') => {
+      const l = document.createElement('label'), x = document.createElement('input');
+      x.type = jenis; x.value = String(obj[kunci] || '').slice(0, jenis === 'date' ? 10 : undefined);
+      x.onchange = () => { obj[kunci] = jenis === 'date' ? x.value : rapi(x.value); beriJudul(); simpan(); };
+      l.append(teks, x); kartu.append(l);
+    };
+    isian('Tanggal akad', d, 'akad', 'date');
+    for (const s of ['suami', 'istri']) for (const [k, t, j] of [['nama', 'Nama'], ['alamat', 'Alamat'], ['tempat', 'Tempat lahir'], ['lahir', 'Tanggal lahir', 'date'], ['nik', 'NIK']]) isian(t + ' ' + s, d[s], k, j);
+    const h = document.createElement('button');
+    h.textContent = 'Hapus pasangan';
+    h.onclick = () => { if (confirm('Hapus pasangan ini?')) { sesi.peserta.splice(n, 1); simpan(); tampil(); } };
+    kartu.append(h); $('daftar').append(kartu);
+  });
+}
+const muat = async e => {
+  let terakhir, n = 0;
+  for (const f of e.target.files) {
+    try {
+      for (const [k, masuk] of Object.entries(JSON.parse(await f.text()).sesi)) {
+        const lama = data[k] || { peserta: [] };
+        for (const d of masuk.peserta) { const i = lama.peserta.findIndex(x => x.no === d.no); if (i < 0) lama.peserta.push(d); else lama.peserta[i] = d; n++; }
+        data[k] = { ...lama, ...masuk, peserta: lama.peserta }; terakhir = k;
+      }
+    } catch (err) { return lapor('File tidak dikenali: ' + f.name); }
+  }
+  lapor(n + ' pasangan dimuat.'); simpan(); tampil(terakhir); e.target.value = '';
+};
+$('impor').onchange = muat;
+// Terima data kiriman hanya dari SIMKAH
+const ASAL = 'https://simkah4.kemenag.go.id';
+addEventListener('message', e => {
+  if (e.origin !== ASAL || !e.data?.sesi) return;
+  if (!atur.fas && e.data.atur) { Object.assign(atur, e.data.atur); tulisSimpan('bimwin_atur', atur); pakaiAtur(); }
+  muat({ target: { files: [{ name: 'kiriman SIMKAH', text: async () => JSON.stringify(e.data) }] } });
+});
+window.opener?.postMessage('bimwin-siap', ASAL);
+$('tgl').onchange = () => tampil();
+$('tambah').onclick = () => {
+  let k = $('tgl').value;
+  if (!k) { k = prompt('Tanggal bimbingan (TTTT-BB-HH)'); if (!/^\d{4}-\d\d-\d\d$/.test(k || '')) return; data[k] = { peserta: [] }; }
+  const kosong = () => ({ nama: '', alamat: '', tempat: '', lahir: '', nik: '' });
+  data[k].peserta.push({ no: 'manual-' + Date.now(), akad: '', suami: kosong(), istri: kosong() }); simpan(); tampil(k);
+};
+$('hapusTgl').onclick = () => { if ($('tgl').value && confirm('Hapus semua data tanggal ini?')) { delete data[$('tgl').value]; simpan(); tampil(); } };
+const sesiAktif = () => {
+  const s = data[$('tgl').value];
+  if (!s || !s.peserta.length) { lapor('Belum ada peserta.'); return; }
+  const f = fasilitator()[$('fas').value] || { nama: '', nip: '' };
+  Object.assign(s, f, { urut: $('urut').value, tanggalSurat: $('tanggalSurat').value, waktu: $('waktu').value }); simpan();
+  return s;
+};
+$('excel').onclick = async () => { const s = sesiAktif(); if (s) try { await cetak(s.peserta, rapi(label($('tgl').value)), s); } catch (e) { lapor('Gagal: ' + e.message); } };
+$('undang').onclick = async () => {
+  const s = sesiAktif();
+  if (!s) return;
+  if (!s.urut || !s.tanggalSurat || !s.waktu) return lapor('Isi nomor urut, tanggal surat, dan waktu.');
+  try { await undangan(s.peserta, { ...s, hari: label($('tgl').value) }); } catch (e) { lapor('Gagal: ' + e.message); }
+};
+$('simpanAtur').onclick = () => { Object.assign(atur, { fas: $('sFas').value, kepala: $('sKepala').value, nip: $('sNip').value, kua: $('sKua').value, kode: $('sKode').value }); tulisSimpan('bimwin_atur', atur); pakaiAtur(); tampil(); lapor('Pengaturan disimpan.'); };
+$('format').onchange = e => { const r = new FileReader(); r.onload = () => { try { localStorage.setItem(KUNCI_SURAT, r.result.split(',')[1]); lapor('Format undangan diganti.'); } catch (err) { lapor('File terlalu besar.'); } }; if (e.target.files[0]) r.readAsDataURL(e.target.files[0]); };
+$('cadang').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ sesi: data })])); a.download = 'cadangan-bimwin.json'; a.click(); };
+$('sinkron').onclick = () => baca('bimwin_sheets', null) ? sinkron() : lapor('Isi dulu pengaturan Google Sheets.');
+$('gSimpan').onclick = () => {
+  const sandi = $('gSandi').value;
+  const g = baca('bimwin_sheets', {});
+  if (!g.url) return lapor('Buka dulu link sambungan untuk tab ini.');
+  tulisSimpan('bimwin_sheets', { url: g.url, sandi: sandi || '-' }); sinkron();
+};
+$('gSandi').value = baca('bimwin_sheets', {}).sandi || '';
+const sambung = decodeURIComponent(location.hash.replace(/^#sheets=/, ''));
+if (location.hash.startsWith('#sheets=') && sambung.startsWith('https://script.google.com/macros/')) {
+  tulisSimpan('bimwin_sheets', { url: sambung, sandi: baca('bimwin_sheets', {}).sandi || '-' });
+  history.replaceState(null, '', location.pathname);
+}
+pakaiAtur(); tampil(); sinkron();
+</script></html>
