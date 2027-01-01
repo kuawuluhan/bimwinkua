@@ -32,6 +32,8 @@ nav button[aria-current]{background:var(--muda);color:var(--hijau);font-weight:8
 #bentuk[hidden]{display:none}#pilihBentuk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 14px}
 #pilihBentuk button{display:flex;flex-direction:column;align-items:center;gap:6px;margin:0;padding:12px 4px;border:2px solid var(--garis);color:var(--redup);font-size:13px}
 #pilihBentuk button[aria-pressed="true"]{border-color:var(--hijau);background:var(--muda);color:var(--hijau)}
+#hasil{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,30,20,.55)}#hasil[hidden]{display:none}
+#hasil .kartu{width:100%;max-width:420px;margin:0;overflow-wrap:anywhere}#kirimHasil[hidden]{display:none}.u.wa{background:#0b7a43}#kembali{width:100%;margin:0}
 footer{text-align:center;font-size:12px;color:#6b7d73;padding:18px 0 0}
 #pratinjau>div{background:#fff;border-radius:18px;padding:12px;margin-bottom:12px;box-shadow:0 6px 20px rgba(0,60,40,.08)}#pratinjau img{width:100%;border:1px solid #ddd}
 #lembar img{width:100%;border:1px solid #bbb;margin-bottom:10px;background:#fff}#unduhan[hidden]{display:none}
@@ -65,6 +67,7 @@ footer{text-align:center;font-size:12px;color:#6b7d73;padding:18px 0 0}
 <span id="status"></span>
 <div id="pesan"></div>
 </main>
+<div id="hasil" role="dialog" aria-modal="true" aria-labelledby="namaHasil" hidden><div class="kartu"><b id="namaHasil"></b><p id="infoHasil"></p><button class="u wa" id="kirimHasil">Kirim ke WhatsApp</button><button class="u" id="simpanHasil">Simpan ke HP</button><button id="kembali">← Kembali</button></div></div>
 <nav aria-label="Menu"><button data-hal="peserta" aria-current="page">Peserta</button><button data-hal="dokumen">Dokumen</button><button data-hal="data">Data</button><button data-hal="atur">Pengaturan</button></nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -117,10 +120,7 @@ const muatExcel = async () => { if (!window.ExcelJS) throw new Error('Butuh inte
     ttd(r + 7, fas.nama, KEPALA);
     ttd(r + 8, 'NIP. ' + fas.nip, 'NIP. ' + NIP_KEPALA);
 
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()]));
-    a.download = 'Daftar Hadir Peserta Bimbingan Perkawinan Calon Pengantin Mandiri, ' + rapi(tglBimbingan).toLowerCase().replace(/\b[a-z]/g, h => h.toUpperCase()) + '.xlsx';
-    a.click();
+    tampilkanHasil(new File([await wb.xlsx.writeBuffer()], 'Daftar Hadir Peserta Bimbingan Perkawinan Calon Pengantin Mandiri, ' + rapi(tglBimbingan).toLowerCase().replace(/\b[a-z]/g, h => h.toUpperCase()) + '.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     lapor('Selesai: ' + peserta.length + ' pasangan masuk Excel.');
   };
   // ====== SURAT UNDANGAN (mengisi file Word milik KUA) ======
@@ -290,7 +290,8 @@ const muatExcel = async () => { if (!window.ExcelJS) throw new Error('Butuh inte
     } finally { wadah.remove(); }
   }
 
-  const unduh = (blob, nama) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nama; a.click(); };
+  // tipe 'octet-stream': file hanya disimpan, tidak langsung dibuka menutupi aplikasi
+  const unduh = (blob, nama) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([blob], { type: 'application/octet-stream' })); a.download = nama; a.click(); };
   // nama depan: lewati singkatan seperti "M." atau "MUH."
   const namaDepan = n => { const kata = String(n).trim().split(/\s+/); const k = kata.find(x => !x.endsWith('.') && x.length > 1) || kata[0] || 'Tanpa'; return judulKata(k).replace(/[\\/:*?"<>|]/g, ''); };
   function tampilkanPratinjau(kanvas, file) {
@@ -302,7 +303,7 @@ const muatExcel = async () => { if (!window.ExcelJS) throw new Error('Butuh inte
       if (!navigator.canShare?.({ files: [file] })) return lapor('Perangkat ini tidak bisa mengirim langsung. Pilih bentuk JPG atau PDF, atau lampirkan dari folder Unduhan.');
       try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') lapor('Gagal membagikan: ' + e.message); }
     };
-    lagi.textContent = 'Unduh lagi'; lagi.onclick = () => unduh(file, file.name);
+    lagi.textContent = 'Simpan ke HP'; lagi.onclick = () => unduh(file, file.name);
     kartu.append(nama, gambar, wa, lagi); $('pratinjau').append(kartu);
   }
   let sedangMembuat = false;
@@ -525,7 +526,7 @@ $('lihat').onclick = async () => {
 $('pdf').onclick = () => {
   const pdf = new jspdf.jsPDF({ unit: 'mm', format: [330, 215], orientation: 'landscape' });
   halaman.forEach((k, i) => { if (i) pdf.addPage([330, 215], 'landscape'); pdf.addImage(k.toDataURL('image/jpeg', .92), 'JPEG', 0, 0, 330, 215); });
-  pdf.save('Daftar Hadir Peserta Bimbingan Perkawinan Calon Pengantin Mandiri, ' + label($('tgl').value) + '.pdf');
+  tampilkanHasil(new File([pdf.output('blob')], 'Daftar Hadir Peserta Bimbingan Perkawinan Calon Pengantin Mandiri, ' + label($('tgl').value) + '.pdf', { type: 'application/pdf' }));
 };
 $('excel').onclick = async () => { const s = sesiAktif(); if (s) try { await cetak(s.peserta, rapi(label($('tgl').value)), s); } catch (e) { lapor('Gagal: ' + e.message); } };
 $('undang').onclick = () => buatUndangan();
@@ -533,6 +534,23 @@ $('simpanAtur').onclick = () => { for (const k in BAWAAN) atur[k] = $(k).value.t
   Object.assign(atur, { fas: $('sFas').value, kepala: $('sKepala').value, nip: $('sNip').value, kua: $('sKua').value, kode: $('sKode').value }); tulisSimpan('bimwin_atur', atur); tulisSimpan('bimwin_atur_kirim', true); pakaiAtur(); tampil(); sinkron(); lapor('Pengaturan disimpan.'); };
 $('format').onchange = e => { const r = new FileReader(); r.onload = () => { try { localStorage.setItem(KUNCI_SURAT, r.result.split(',')[1]); tulisSimpan('bimwin_format_kirim', true); sinkron(); lapor('Format undangan diganti.'); } catch (err) { lapor('File terlalu besar.'); } }; if (e.target.files[0]) r.readAsDataURL(e.target.files[0]); };
 $('cadang').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ sesi: data })])); a.download = 'cadangan-bimwin.json'; a.click(); };
+// ====== Layar hasil: kirim, simpan, atau kembali ======
+let fileHasil = null;
+function tampilkanHasil(file) {
+  fileHasil = file;
+  const bisaKirim = !!navigator.canShare?.({ files: [file] });
+  $('namaHasil').textContent = file.name;
+  $('kirimHasil').hidden = !bisaKirim;
+  $('infoHasil').textContent = bisaKirim ? 'Tekan Kirim, lalu pilih WhatsApp.' : 'File ini tidak bisa dikirim langsung. Simpan ke HP, lalu lampirkan dari WhatsApp.';
+  if ($('hasil').hidden) history.pushState({ hasil: 1 }, '');
+  $('hasil').hidden = false;
+}
+$('kirimHasil').onclick = async () => {
+  try { await navigator.share({ files: [fileHasil] }); } catch (e) { if (e.name !== 'AbortError') $('infoHasil').textContent = 'Gagal mengirim: ' + e.message; }
+};
+$('simpanHasil').onclick = () => { unduh(fileHasil, fileHasil.name); $('infoHasil').textContent = 'Tersimpan di folder Unduhan.'; };
+$('kembali').onclick = () => history.back();
+addEventListener('popstate', () => { $('hasil').hidden = true; });
 // ====== Pilihan bentuk file ======
 document.querySelectorAll('#pilihBentuk button').forEach(b => { b.onclick = () => {
   $('bentuk').value = b.dataset.bentuk;
