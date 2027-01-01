@@ -27,7 +27,7 @@ footer{text-align:center;font-size:12px;color:#6b7d73;padding:14px}
 <label>Fasilitator<select id="fas"></select></label>
 <details open><summary>Peserta <span id="jumlah"></span></summary><div id="daftar"></div><button id="tambah">+ Tambah pasangan</button> <button id="hapusTgl">Hapus tanggal ini</button></details>
 <button class="u" id="excel">Buat Daftar Hadir (Excel)</button>
-<details><summary>Surat Undangan</summary><label>Nomor urut<input type="number" id="urut"></label><label>Tanggal surat<input type="date" id="tanggalSurat"></label><label>Waktu<input type="time" id="waktu" value="08:00"></label><button class="u" id="undang">Buat Undangan (Word)</button></details>
+<details><summary>Surat Undangan</summary><label>Nomor urut<input type="number" id="urut"></label><label>Tanggal surat<input type="date" id="tanggalSurat"></label><label>Waktu<input type="time" id="waktu" value="08:00"></label><label>Bentuk file<select id="bentuk"><option value="jpg">Gambar (JPG)</option><option value="pdf">PDF</option><option value="docx">Word</option></select></label><button class="u" id="undang">Buat Undangan (semua pasangan)</button></details>
 <details><summary>Pengaturan</summary><label>Fasilitator, satu per baris: Nama - NIP<textarea id="sFas" rows="6"></textarea></label><label>Nama Kepala KUA<input id="sKepala"></label><label>NIP Kepala KUA<input id="sNip"></label><label>Kecamatan<input id="sKua"></label><label>Kode surat<input id="sKode"></label><p>Nama di surat undangan mengikuti file format Word.</p><label>Ganti format undangan (.docx)<input type="file" id="format" accept=".docx"></label><button id="simpanAtur">Simpan Pengaturan</button></details>
 <details><summary>Google Sheets (dipakai bersama)</summary><label>Kata sandi (kosongkan bila tidak dipakai)<input type="password" id="gSandi"></label><button id="gSimpan">Simpan &amp; Sambungkan</button></details>
 <button id="sinkron">Sinkronkan</button> <span id="status"></span><br>
@@ -36,6 +36,10 @@ footer{text-align:center;font-size:12px;color:#6b7d73;padding:14px}
 </main>
 <footer>Ikhlas Beramal · KUA Wuluhan</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.5/dist/docx-preview.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script>
 const $ = x => document.getElementById(x);
 const lapor = x => { $('pesan').textContent = x; };
@@ -205,14 +209,86 @@ const muatExcel = async () => { if (!window.ExcelJS) throw new Error('Butuh inte
     const data = new TextEncoder().encode(xml.startsWith('<?xml') ? xml : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + xml);
     Object.assign(berkas, { data, cara: 0, asli: data.length, crc: crc32(data) });
 
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(tutupZip(zip));
-    a.download = 'Undangan Bimbingan Perkawinan, ' + judulKata(opsi.hari) + '.docx';
-    a.click();
-    lapor('Selesai: ' + peserta.length + ' surat undangan, nomor ' + nomor);
+    return tutupZip(zip);
   }
 
 
+  async function keKanvas(blob) {
+    const wadah = document.createElement('div');
+    wadah.style.cssText = 'position:fixed;left:-10000px;top:0;width:900px;background:#fff;color:#000';
+    document.body.appendChild(wadah);
+    try {
+      await docx.renderAsync(blob, wadah, null, { inWrapper: false, useBase64URL: true });
+      const s = wadah.querySelector('section');
+      await Promise.all([...s.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
+      s.querySelectorAll('tr,td').forEach(e => { e.style.height = 'auto'; });
+      s.querySelectorAll('td').forEach(e => { e.style.paddingBottom = '3px'; });
+      // susun ulang baris "label : isi" supaya titik duanya rata dan tidak terlipat
+      for (const p of s.querySelectorAll('p')) {
+        const m = p.textContent.match(/^\s*(Nomor|Sifat|Lampiran|Hal|Hari\/tanggal|Waktu|Tempat|Acara|Metode)\s*:\s*(.*?)\s*$/);
+        if (!m) continue;
+        const jalan = document.createTreeWalker(p, 4);
+        let awal; while ((awal = jalan.nextNode()) && !awal.textContent.trim());
+        const gaya = awal.parentElement.getAttribute('style') || '', kelas = awal.parentElement.className;
+        const geser = awal.parentElement.getBoundingClientRect().left - p.parentElement.getBoundingClientRect().left - parseFloat(getComputedStyle(p.parentElement).paddingLeft);
+        const buat = (teks, lebar) => { const x = document.createElement('span'); x.className = kelas; x.setAttribute('style', gaya); x.textContent = teks; if (lebar) { x.style.display = 'inline-block'; x.style.width = lebar + 'px'; } return x; };
+        p.textContent = '';
+        p.append(buat(m[1], /^(Nomor|Sifat|Lampiran|Hal)$/.test(m[1]) ? 78 : 104), buat(': ' + m[2]));
+        Object.assign(p.style, { textIndent: '0', marginLeft: geser + 'px', whiteSpace: 'nowrap', textAlign: 'left' });
+      }
+      const R = s.getBoundingClientRect(), tepi = parseFloat(getComputedStyle(s).paddingLeft);
+      const gambar = [...s.querySelectorAll('img')].map(img => {
+        const bungkus = img.parentElement, r = img.getBoundingClientRect();
+        if (parseFloat(bungkus.style.width) !== 0) return { img, x: r.left - R.left, y: r.top - R.top, w: r.width, h: r.height };
+        // gambar melayang (tanda tangan, cap): posisi Word dihitung dari tepi tulisan
+        return { img, x: tepi + parseFloat(bungkus.style.left || 0) * 4 / 3, y: img.closest('p').getBoundingClientRect().top - R.top + parseFloat(bungkus.style.top || 0) * 4 / 3, w: r.width, h: r.height };
+      });
+      const kanvas = await html2canvas(s, { scale: 2, backgroundColor: '#fff', ignoreElements: e => e.tagName === 'IMG' });
+      const k = kanvas.getContext('2d');
+      k.setTransform(1, 0, 0, 1, 0, 0);
+      k.globalCompositeOperation = 'multiply';
+      for (const g of gambar) k.drawImage(g.img, g.x * 2, g.y * 2, g.w * 2, g.h * 2);
+      return kanvas;
+    } finally { wadah.remove(); }
+  }
+
+  const unduh = (blob, nama) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nama; a.click(); };
+  // nama depan: lewati singkatan seperti "M." atau "MUH."
+  const namaDepan = n => { const kata = String(n).trim().split(/\s+/); const k = kata.find(x => !x.endsWith('.') && x.length > 1) || kata[0] || 'Tanpa'; return judulKata(k).replace(/[\\/:*?"<>|]/g, ''); };
+  let sedangMembuat = false;
+  async function buatUndangan(daftarPasangan) {
+    const s = sesiAktif();
+    if (!s || sedangMembuat) return;
+    if (!s.urut || !s.tanggalSurat || !s.waktu) return lapor('Isi nomor urut, tanggal surat, dan waktu di bagian Surat Undangan.');
+    sedangMembuat = true;
+    const bentuk = $('bentuk').value, opsi = { ...s, hari: label($('tgl').value) }, dipakai = {};
+    try {
+      if (bentuk !== 'docx' && !(window.docx && window.html2canvas && window.jspdf)) throw new Error('Butuh internet untuk membuat PDF/JPG');
+      const pasangan = daftarPasangan || s.peserta;
+      for (const [i, d] of pasangan.entries()) {
+        lapor('Membuat surat ' + (i + 1) + ' dari ' + pasangan.length + '...');
+        const word = await undangan([d], opsi);
+        if (!word) return;
+        let nama = 'Undangan_Bimwin_' + namaDepan(d.suami.nama) + '&' + namaDepan(d.istri.nama);
+        dipakai[nama] = (dipakai[nama] || 0) + 1;
+        if (dipakai[nama] > 1) nama += '_' + dipakai[nama];
+        if (bentuk === 'docx') unduh(word, nama + '.docx');
+        else {
+          const kanvas = await keKanvas(word);
+          if (bentuk === 'jpg') unduh(await new Promise(ok => kanvas.toBlob(ok, 'image/jpeg', .92)), nama + '.jpg');
+          else {
+            const tinggi = 210 * kanvas.height / kanvas.width;
+            const pdf = new jspdf.jsPDF({ unit: 'mm', format: [210, tinggi] });
+            pdf.addImage(kanvas.toDataURL('image/jpeg', .92), 'JPEG', 0, 0, 210, tinggi);
+            unduh(pdf.output('blob'), nama + '.pdf');
+          }
+        }
+        await new Promise(ok => setTimeout(ok, 800));
+      }
+      lapor('Selesai: ' + pasangan.length + ' file undangan. Cek folder Unduhan.');
+    } catch (e) { lapor('Gagal: ' + e.message); }
+    finally { sedangMembuat = false; }
+  }
 const fasilitator = () => atur.fas.split('\n').filter(x => x.trim()).map(x => { const [nama, nip = ''] = x.split(' - '); return { nama: nama.trim(), nip: nip.trim() }; });
 function pakaiAtur() {
   KUA = rapi(atur.kua); KEPALA = atur.kepala; NIP_KEPALA = atur.nip; KODE_SURAT = atur.kode;
@@ -281,7 +357,10 @@ function tampil(pilih = $('tgl').value) {
     const h = document.createElement('button');
     h.textContent = 'Hapus pasangan';
     h.onclick = () => { if (confirm('Hapus pasangan ini?')) { sesi.peserta.splice(n, 1); simpan(); tampil(); } };
-    kartu.append(h); $('daftar').append(kartu);
+    const u = document.createElement('button');
+    u.textContent = 'Undangan pasangan ini';
+    u.onclick = () => buatUndangan([d]);
+    kartu.append(u, h); $('daftar').append(kartu);
   });
 }
 const muat = async e => {
@@ -322,12 +401,7 @@ const sesiAktif = () => {
   return s;
 };
 $('excel').onclick = async () => { const s = sesiAktif(); if (s) try { await cetak(s.peserta, rapi(label($('tgl').value)), s); } catch (e) { lapor('Gagal: ' + e.message); } };
-$('undang').onclick = async () => {
-  const s = sesiAktif();
-  if (!s) return;
-  if (!s.urut || !s.tanggalSurat || !s.waktu) return lapor('Isi nomor urut, tanggal surat, dan waktu.');
-  try { await undangan(s.peserta, { ...s, hari: label($('tgl').value) }); } catch (e) { lapor('Gagal: ' + e.message); }
-};
+$('undang').onclick = () => buatUndangan();
 $('simpanAtur').onclick = () => { Object.assign(atur, { fas: $('sFas').value, kepala: $('sKepala').value, nip: $('sNip').value, kua: $('sKua').value, kode: $('sKode').value }); tulisSimpan('bimwin_atur', atur); pakaiAtur(); tampil(); lapor('Pengaturan disimpan.'); };
 $('format').onchange = e => { const r = new FileReader(); r.onload = () => { try { localStorage.setItem(KUNCI_SURAT, r.result.split(',')[1]); lapor('Format undangan diganti.'); } catch (err) { lapor('File terlalu besar.'); } }; if (e.target.files[0]) r.readAsDataURL(e.target.files[0]); };
 $('cadang').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ sesi: data })])); a.download = 'cadangan-bimwin.json'; a.click(); };
