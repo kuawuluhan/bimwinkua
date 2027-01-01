@@ -29,6 +29,9 @@ h2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:
 nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;justify-content:center;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--garis)}
 nav button{flex:1;max-width:180px;margin:0;padding:6px 2px;min-height:52px;border:0;background:none;color:#52685d;font-size:12px}
 nav button[aria-current]{background:var(--muda);color:var(--hijau);font-weight:800}
+#bentuk[hidden]{display:none}#pilihBentuk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 14px}
+#pilihBentuk button{display:flex;flex-direction:column;align-items:center;gap:6px;margin:0;padding:12px 4px;border:2px solid var(--garis);color:var(--redup);font-size:13px}
+#pilihBentuk button[aria-pressed="true"]{border-color:var(--hijau);background:var(--muda);color:var(--hijau)}
 footer{text-align:center;font-size:12px;color:#6b7d73;padding:18px 0 0}
 #pratinjau>div{background:#fff;border-radius:18px;padding:12px;margin-bottom:12px;box-shadow:0 6px 20px rgba(0,60,40,.08)}#pratinjau img{width:100%;border:1px solid #ddd}
 #lembar img{width:100%;border:1px solid #bbb;margin-bottom:10px;background:#fff}#unduhan[hidden]{display:none}
@@ -43,7 +46,7 @@ footer{text-align:center;font-size:12px;color:#6b7d73;padding:18px 0 0}
 </div>
 <div class="hal" id="hal-dokumen" hidden>
 <div class="kartu"><button class="u" id="lihat">Pratinjau Daftar Hadir</button><div id="lembar"></div><div id="unduhan" hidden><button class="u" id="pdf">Unduh PDF (F4)</button><button class="u" id="excel">Unduh Excel (F4)</button></div></div>
-<details open><summary>Surat Undangan</summary><label>Nomor urut<input type="number" id="urut"></label><label>Tanggal surat<input type="date" id="tanggalSurat"></label><label>Bentuk file<select id="bentuk"><option value="jpg">Gambar (JPG)</option><option value="pdf">PDF</option><option value="docx">Word</option></select></label><button class="u" id="undang">Buat Undangan (semua pasangan)</button></details>
+<details open><summary>Surat Undangan</summary><label>Nomor urut<input type="number" id="urut"></label><label>Tanggal surat<input type="date" id="tanggalSurat"></label><label>Bentuk file</label><div id="pilihBentuk" role="group" aria-label="Bentuk file"><button type="button" data-bentuk="jpg" aria-pressed="true"><svg viewBox="0 0 40 48" width="34" height="41" aria-hidden="true"><path d="M6 1h20l13 13v28a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5z" fill="#7b4bc4"/><path d="M26 1l13 13H30a4 4 0 0 1-4-4z" fill="#fff" opacity=".45"/><text x="20" y="36" text-anchor="middle" font-family="Arial" font-size="11" font-weight="700" fill="#fff">JPG</text></svg><span>Gambar</span></button><button type="button" data-bentuk="pdf" aria-pressed="false"><svg viewBox="0 0 40 48" width="34" height="41" aria-hidden="true"><path d="M6 1h20l13 13v28a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5z" fill="#c9372c"/><path d="M26 1l13 13H30a4 4 0 0 1-4-4z" fill="#fff" opacity=".45"/><text x="20" y="36" text-anchor="middle" font-family="Arial" font-size="11" font-weight="700" fill="#fff">PDF</text></svg><span>PDF</span></button><button type="button" data-bentuk="docx" aria-pressed="false"><svg viewBox="0 0 40 48" width="34" height="41" aria-hidden="true"><path d="M6 1h20l13 13v28a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5z" fill="#2459b3"/><path d="M26 1l13 13H30a4 4 0 0 1-4-4z" fill="#fff" opacity=".45"/><text x="20" y="36" text-anchor="middle" font-family="Arial" font-size="11" font-weight="700" fill="#fff">DOC</text></svg><span>Word</span></button></div><select id="bentuk" hidden><option value="jpg">Gambar (JPG)</option><option value="pdf">PDF</option><option value="docx">Word</option></select><button class="u" id="undang">Buat Undangan (semua pasangan)</button></details>
 <div id="pratinjau"></div>
 </div>
 <div class="hal" id="hal-data" hidden>
@@ -530,6 +533,11 @@ $('simpanAtur').onclick = () => { for (const k in BAWAAN) atur[k] = $(k).value.t
   Object.assign(atur, { fas: $('sFas').value, kepala: $('sKepala').value, nip: $('sNip').value, kua: $('sKua').value, kode: $('sKode').value }); tulisSimpan('bimwin_atur', atur); tulisSimpan('bimwin_atur_kirim', true); pakaiAtur(); tampil(); sinkron(); lapor('Pengaturan disimpan.'); };
 $('format').onchange = e => { const r = new FileReader(); r.onload = () => { try { localStorage.setItem(KUNCI_SURAT, r.result.split(',')[1]); tulisSimpan('bimwin_format_kirim', true); sinkron(); lapor('Format undangan diganti.'); } catch (err) { lapor('File terlalu besar.'); } }; if (e.target.files[0]) r.readAsDataURL(e.target.files[0]); };
 $('cadang').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ sesi: data })])); a.download = 'cadangan-bimwin.json'; a.click(); };
+// ====== Pilihan bentuk file ======
+document.querySelectorAll('#pilihBentuk button').forEach(b => { b.onclick = () => {
+  $('bentuk').value = b.dataset.bentuk;
+  document.querySelectorAll('#pilihBentuk button').forEach(x => x.setAttribute('aria-pressed', x === b));
+}; });
 // ====== Menu bawah dan pencarian ======
 document.querySelectorAll('nav button').forEach(b => { b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.removeAttribute('aria-current'));
