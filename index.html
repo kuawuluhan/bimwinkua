@@ -67,7 +67,7 @@ footer{text-align:center;font-size:12px;color:#6b7d73;padding:18px 0 0}
 <span id="status"></span>
 <div id="pesan"></div>
 </main>
-<div id="hasil" role="dialog" aria-modal="true" aria-labelledby="namaHasil" hidden><div class="kartu"><b id="namaHasil"></b><p id="infoHasil"></p><button class="u wa" id="kirimHasil">Kirim ke WhatsApp</button><button class="u" id="simpanHasil">Simpan ke HP</button><button id="kembali">← Kembali</button></div></div>
+<div id="hasil" role="dialog" aria-modal="true" aria-labelledby="namaHasil" hidden><div class="kartu"><b id="namaHasil"></b><p id="infoHasil"></p><button class="u wa" id="kirimHasil">Kirim ke WhatsApp</button><button class="u" id="simpanHasil">Simpan ke Perangkat</button><button id="kembali">← Kembali</button></div></div>
 <nav aria-label="Menu"><button data-hal="peserta" aria-current="page">Peserta</button><button data-hal="dokumen">Dokumen</button><button data-hal="data">Data</button><button data-hal="atur">Pengaturan</button></nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -300,10 +300,10 @@ const muatExcel = async () => { if (!window.ExcelJS) throw new Error('Butuh inte
     gambar.src = kanvas.toDataURL('image/jpeg', .8);
     wa.textContent = 'Kirim ke WhatsApp'; wa.className = 'u';
     wa.onclick = async () => {
-      if (!navigator.canShare?.({ files: [file] })) return lapor('Perangkat ini tidak bisa mengirim langsung. Pilih bentuk JPG atau PDF, atau lampirkan dari folder Unduhan.');
+      if (!navigator.canShare?.({ files: [file] })) return lapor('Perangkat ini tidak bisa mengirim langsung. Pilih bentuk JPG atau PDF, atau tekan Simpan ke Perangkat lalu lampirkan.');
       try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') lapor('Gagal membagikan: ' + e.message); }
     };
-    lagi.textContent = 'Simpan ke HP'; lagi.onclick = () => unduh(file, file.name);
+    lagi.textContent = 'Simpan ke Perangkat'; lagi.onclick = () => unduh(file, file.name);
     kartu.append(nama, gambar, wa, lagi); $('pratinjau').append(kartu);
   }
   let sedangMembuat = false;
@@ -334,11 +334,10 @@ const muatExcel = async () => { if (!window.ExcelJS) throw new Error('Butuh inte
           blob = pdf.output('blob');
         }
         const file = new File([blob], nama + '.' + bentuk, { type: blob.type });
-        unduh(file, file.name);
         tampilkanPratinjau(kanvas, file);
         await new Promise(ok => setTimeout(ok, 800));
       }
-      lapor('Selesai: ' + pasangan.length + ' file undangan.' + (localStorage.getItem(KUNCI_SURAT) ? '' : ' PERHATIAN: belum ada tanda tangan dan cap. Pilih file bertanda tangan di Pengaturan.'));
+      lapor('Selesai: ' + pasangan.length + ' undangan siap. Kirim atau simpan dari pratinjau.' + (localStorage.getItem(KUNCI_SURAT) ? '' : ' PERHATIAN: belum ada tanda tangan dan cap. Pilih file bertanda tangan di Pengaturan.'));
     } catch (e) { lapor('Gagal: ' + e.message); }
     finally { sedangMembuat = false; }
   }
@@ -541,7 +540,7 @@ function tampilkanHasil(file) {
   const bisaKirim = !!navigator.canShare?.({ files: [file] });
   $('namaHasil').textContent = file.name;
   $('kirimHasil').hidden = !bisaKirim;
-  $('infoHasil').textContent = bisaKirim ? 'Tekan Kirim, lalu pilih WhatsApp.' : 'File ini tidak bisa dikirim langsung. Simpan ke HP, lalu lampirkan dari WhatsApp.';
+  $('infoHasil').textContent = bisaKirim ? 'Tekan Kirim, lalu pilih WhatsApp.' : 'File ini tidak bisa dikirim langsung. Simpan ke Perangkat, lalu lampirkan dari WhatsApp.';
   if ($('hasil').hidden) history.pushState({ hasil: 1 }, '');
   $('hasil').hidden = false;
 }
