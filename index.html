@@ -1,48 +1,68 @@
 <!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aplikasi Bimwin KUA</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--hijau:#006b3f;--tua:#00482b;--emas:#d4a017}
-*{box-sizing:border-box}body{margin:0;background:#f1f5f2;color:#1d2b24;font:15px/1.45 'Segoe UI',Roboto,Arial,sans-serif}
-header{display:flex;gap:14px;align-items:center;padding:18px max(16px,calc(50% - 360px));background:linear-gradient(135deg,var(--tua),var(--hijau));color:#fff;border-bottom:5px solid var(--emas)}
-header img{height:60px}header b{display:block;font-size:20px}header span{font-size:13px;opacity:.9}header small{display:block;color:#f5d676;font-weight:600;letter-spacing:.5px}
-main{max-width:752px;margin:0 auto;padding:16px}
-main>label,details{display:block;background:#fff;border-radius:14px;padding:14px 16px;margin:0 0 12px;box-shadow:0 2px 10px rgba(0,72,43,.09)}
-label{font-weight:600;color:var(--tua)}
-input,select,textarea{display:block;width:100%;margin:6px 0 10px;padding:11px 12px;font:inherit;font-weight:400;color:#1d2b24;background:#fbfdfc;border:1px solid #cddbd3;border-radius:10px}
-input:focus,select:focus,textarea:focus{outline:2px solid var(--emas);border-color:transparent}
-input::file-selector-button{border:0;border-radius:8px;padding:8px 14px;margin-right:10px;background:#e3f1ea;color:var(--tua);font-weight:600}
-main>label input,main>label select{margin-bottom:0}
-summary{cursor:pointer;font-weight:700;color:var(--tua);font-size:16px}details[open]>summary{margin-bottom:10px}
-details details{box-shadow:none;border:1px solid #dde8e2;border-left:4px solid var(--hijau);border-radius:10px;margin-bottom:8px}details details summary{font-size:14px}
-button{font:inherit;font-weight:600;padding:11px 16px;margin:4px 4px 4px 0;border:1px solid var(--hijau);border-radius:10px;background:#fff;color:var(--hijau);cursor:pointer}
+:root{--hijau:#00523a;--muda:#e0f0e8;--emas:#f5d676;--garis:#d5e2db;--redup:#4d6358}
+*{box-sizing:border-box}body{margin:0;background:#f4f7f5;color:#14241c;font:15px/1.45 'Segoe UI',Roboto,Arial,sans-serif}
+header,main,nav{font-family:'Plus Jakarta Sans','Segoe UI',Roboto,Arial,sans-serif}
+header{display:flex;gap:12px;align-items:center;padding:22px max(18px,calc(50% - 344px)) 54px;background:var(--hijau);color:#fff}
+header img{height:52px}header>div{flex:1;min-width:0}header small{display:block;color:var(--emas);font-weight:700;font-size:11px}header b{display:block;font-size:21px;font-weight:800;line-height:1.25}header span{font-size:12px;opacity:.85}
+header button{margin:0;min-width:44px;height:44px;padding:0 14px;border:0;border-radius:22px;background:#fff;color:var(--hijau);font-size:13px}
+main{max-width:720px;margin:-36px auto 0;padding:0 16px 104px}
+.hal[hidden]{display:none}
+.kartu,.hal details{display:block;background:#fff;border-radius:18px;padding:16px;margin:0 0 12px;box-shadow:0 6px 20px rgba(0,60,40,.08)}
+label{display:block;font-weight:700;font-size:13px;color:var(--redup)}
+input,select,textarea{display:block;width:100%;margin:6px 0 12px;padding:11px 12px;font:inherit;font-size:16px;font-weight:500;color:#14241c;background:#fff;border:1px solid var(--garis);border-radius:12px}
+input:focus,select:focus,textarea:focus,button:focus-visible,summary:focus-visible{outline:2px solid #d4a017;outline-offset:1px}
+input::file-selector-button{border:0;border-radius:8px;padding:8px 14px;margin-right:10px;background:var(--muda);color:var(--hijau);font-weight:700}
+.kartu label:last-child select{margin-bottom:0}
+summary{cursor:pointer;font-weight:800;color:var(--hijau);font-size:15px;list-style-position:inside}details[open]>summary{margin-bottom:12px}
+button{font:inherit;font-weight:700;min-height:44px;padding:10px 16px;margin:4px 4px 4px 0;border:1px solid var(--hijau);border-radius:14px;background:#fff;color:var(--hijau);cursor:pointer}
 button:active{transform:scale(.97)}
-.u{background:linear-gradient(135deg,var(--hijau),var(--tua));color:#fff;border:0;width:100%;padding:14px;margin-bottom:12px;box-shadow:0 4px 12px rgba(0,107,63,.3)}
-#hapusTgl{border-color:#c0392b;color:#c0392b}#status{font-size:13px;color:var(--tua)}
-#pesan{position:sticky;bottom:8px;white-space:pre-wrap;background:#fff6d6;border-left:5px solid var(--emas);border-radius:10px;padding:10px 14px;margin-top:10px}#pesan:empty{display:none}
-footer{text-align:center;font-size:12px;color:#6b7d73;padding:14px}
-header>div{flex:1;min-width:0}nav{display:flex;gap:8px}nav button{width:44px;height:44px;padding:0;margin:0;font-size:24px;line-height:1;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.14);color:#fff;border-radius:50%}
-#atur[hidden]{display:none}#pratinjau>div{background:#fff;border-radius:14px;padding:12px;margin-bottom:12px;box-shadow:0 2px 10px rgba(0,72,43,.09)}#pratinjau img{width:100%;border:1px solid #ddd}
+.u{display:block;width:100%;min-height:52px;margin:0 0 12px;background:var(--hijau);color:#fff;border:0}
+h2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:18px 2px 10px;font-size:17px;font-weight:800}h2 span{font-size:13px;font-weight:700;color:var(--redup)}
+#cari{background:#fff}
+#daftar details[hidden]{display:none}#daftar details{margin-bottom:10px;padding:14px 16px}#daftar summary{color:#14241c;font-size:14px}
+#daftar:empty::after{content:'Belum ada peserta.';display:block;text-align:center;color:var(--redup);padding:24px 0}
+#tambah{background:var(--hijau);color:#fff}#hapusTgl{border-color:#c0392b;color:#c0392b}
+#status{display:block;font-size:12px;color:var(--redup);text-align:center}
+#pesan{position:sticky;bottom:84px;white-space:pre-wrap;background:#fff6d6;border:1px solid var(--emas);border-radius:14px;padding:12px 14px;margin-top:10px}#pesan:empty{display:none}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;justify-content:center;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--garis)}
+nav button{flex:1;max-width:180px;margin:0;padding:6px 2px;min-height:52px;border:0;background:none;color:#52685d;font-size:12px}
+nav button[aria-current]{background:var(--muda);color:var(--hijau);font-weight:800}
+footer{text-align:center;font-size:12px;color:#6b7d73;padding:18px 0 0}
+#pratinjau>div{background:#fff;border-radius:18px;padding:12px;margin-bottom:12px;box-shadow:0 6px 20px rgba(0,60,40,.08)}#pratinjau img{width:100%;border:1px solid #ddd}
 #lembar img{width:100%;border:1px solid #bbb;margin-bottom:10px;background:#fff}#unduhan[hidden]{display:none}
 </style>
-<header><img src="logo.png" alt="" onerror="this.remove()"><div><small>KEMENTERIAN AGAMA REPUBLIK INDONESIA</small><b>Bimbingan Perkawinan</b><span>KUA Kecamatan Wuluhan, Kabupaten Jember</span></div><nav><button id="sinkron" title="Sinkronkan">⟳</button><button id="buka" title="Pengaturan">⚙</button></nav></header>
+<header><img src="logo.png" alt="" onerror="this.remove()"><div><small>KEMENTERIAN AGAMA REPUBLIK INDONESIA</small><b>Bimbingan Perkawinan</b><span>KUA Kecamatan Wuluhan, Kabupaten Jember</span></div><button id="sinkron">Sinkronkan</button></header>
 <main>
-<div id="atur" hidden><details open><summary>Pengaturan Surat dan Petugas</summary>
+<div class="hal" id="hal-peserta">
+<div class="kartu"><label>Tanggal bimbingan<select id="tgl"></select></label><label>Fasilitator<select id="fas"></select></label></div>
+<h2>Peserta <span id="jumlah"></span></h2>
+<input type="search" id="cari" placeholder="Cari nama atau NIK" aria-label="Cari nama atau NIK">
+<div id="daftar"></div><button id="tambah">+ Tambah pasangan</button> <button id="hapusTgl">Hapus tanggal ini</button>
+</div>
+<div class="hal" id="hal-dokumen" hidden>
+<div class="kartu"><button class="u" id="lihat">Pratinjau Daftar Hadir</button><div id="lembar"></div><div id="unduhan" hidden><button class="u" id="pdf">Unduh PDF (F4)</button><button class="u" id="excel">Unduh Excel (F4)</button></div></div>
+<details open><summary>Surat Undangan</summary><label>Nomor urut<input type="number" id="urut"></label><label>Tanggal surat<input type="date" id="tanggalSurat"></label><label>Bentuk file<select id="bentuk"><option value="jpg">Gambar (JPG)</option><option value="pdf">PDF</option><option value="docx">Word</option></select></label><button class="u" id="undang">Buat Undangan (semua pasangan)</button></details>
+<div id="pratinjau"></div>
+</div>
+<div class="hal" id="hal-data" hidden>
+<details open><summary>Google Sheets</summary><label>Kata sandi (kosongkan bila tidak dipakai)<input type="password" id="gSandi"></label><button id="gSimpan">Simpan &amp; Sambungkan</button></details>
+<div class="kartu"><button class="u" id="cadang" style="margin:0">Unduh Cadangan</button></div>
+</div>
+<div class="hal" id="hal-atur" hidden>
+<details open><summary>Pengaturan Surat dan Petugas</summary>
 <label>Waktu acara<input type="time" id="waktu"></label><label>Tempat<input id="tempat"></label><label>Acara<input id="acara"></label><label>Metode<input id="metode"></label>
 <label>Sifat<input id="sifat"></label><label>Lampiran<input id="lampiran"></label><label>Hal<input id="hal"></label><label>Kode surat<input id="sKode"></label>
 <label>Fasilitator, satu per baris: Nama - NIP<textarea id="sFas" rows="6"></textarea></label><label>Nama Kepala KUA<input id="sKepala"></label><label>NIP Kepala KUA<input id="sNip"></label><label>Kecamatan<input id="sKua"></label>
 <button id="simpanAtur">Simpan Pengaturan</button>
 <label>File format bertanda tangan (.docx), cukup sekali<input type="file" id="format" accept=".docx"></label></details>
-<details><summary>Google Sheets</summary><label>Kata sandi (kosongkan bila tidak dipakai)<input type="password" id="gSandi"></label><button id="gSimpan">Simpan &amp; Sambungkan</button></details>
-<button id="cadang">Unduh Cadangan</button></div>
+<footer>Ikhlas Beramal · KUA Wuluhan</footer>
+</div>
 <span id="status"></span>
-<label>Tanggal bimbingan<select id="tgl"></select></label>
-<label>Fasilitator<select id="fas"></select></label>
-<details open><summary>Peserta <span id="jumlah"></span></summary><div id="daftar"></div><button id="tambah">+ Tambah pasangan</button> <button id="hapusTgl">Hapus tanggal ini</button></details>
-<button class="u" id="lihat">Pratinjau Daftar Hadir</button><div id="lembar"></div><div id="unduhan" hidden><button class="u" id="pdf">Unduh PDF (F4)</button><button class="u" id="excel">Unduh Excel (F4)</button></div>
-<details><summary>Surat Undangan</summary><label>Nomor urut<input type="number" id="urut"></label><label>Tanggal surat<input type="date" id="tanggalSurat"></label><label>Bentuk file<select id="bentuk"><option value="jpg">Gambar (JPG)</option><option value="pdf">PDF</option><option value="docx">Word</option></select></label><button class="u" id="undang">Buat Undangan (semua pasangan)</button></details>
-<div id="pratinjau"></div>
 <div id="pesan"></div>
 </main>
-<footer>Ikhlas Beramal · KUA Wuluhan</footer>
+<nav aria-label="Menu"><button data-hal="peserta" aria-current="page">Peserta</button><button data-hal="dokumen">Dokumen</button><button data-hal="data">Data</button><button data-hal="atur">Pengaturan</button></nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.5/dist/docx-preview.min.js"></script>
@@ -510,7 +530,19 @@ $('simpanAtur').onclick = () => { for (const k in BAWAAN) atur[k] = $(k).value.t
   Object.assign(atur, { fas: $('sFas').value, kepala: $('sKepala').value, nip: $('sNip').value, kua: $('sKua').value, kode: $('sKode').value }); tulisSimpan('bimwin_atur', atur); tulisSimpan('bimwin_atur_kirim', true); pakaiAtur(); tampil(); sinkron(); lapor('Pengaturan disimpan.'); };
 $('format').onchange = e => { const r = new FileReader(); r.onload = () => { try { localStorage.setItem(KUNCI_SURAT, r.result.split(',')[1]); tulisSimpan('bimwin_format_kirim', true); sinkron(); lapor('Format undangan diganti.'); } catch (err) { lapor('File terlalu besar.'); } }; if (e.target.files[0]) r.readAsDataURL(e.target.files[0]); };
 $('cadang').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ sesi: data })])); a.download = 'cadangan-bimwin.json'; a.click(); };
-$('buka').onclick = () => { $('atur').hidden = !$('atur').hidden; scrollTo(0, 0); };
+// ====== Menu bawah dan pencarian ======
+document.querySelectorAll('nav button').forEach(b => { b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.removeAttribute('aria-current'));
+  b.setAttribute('aria-current', 'page');
+  document.querySelectorAll('.hal').forEach(h => { h.hidden = h.id !== 'hal-' + b.dataset.hal; });
+  lapor(''); scrollTo(0, 0);
+}; });
+const saring = () => {
+  const q = rapi($('cari').value);
+  for (const k of $('daftar').children) k.hidden = !!q && !rapi([k.querySelector('summary').textContent, ...[...k.querySelectorAll('input')].map(x => x.value)].join(' ')).includes(q);
+};
+$('cari').oninput = saring;
+new MutationObserver(saring).observe($('daftar'), { childList: true });
 $('sinkron').onclick = () => baca('bimwin_sheets', null) ? sinkron() : lapor('Isi dulu pengaturan Google Sheets.');
 $('gSimpan').onclick = () => {
   const sandi = $('gSandi').value;
