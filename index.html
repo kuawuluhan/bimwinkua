@@ -21,6 +21,7 @@ button:active{transform:scale(.97)}
 footer{text-align:center;font-size:12px;color:#6b7d73;padding:14px}
 header>div{flex:1;min-width:0}nav{display:flex;gap:8px}nav button{width:44px;height:44px;padding:0;margin:0;font-size:24px;line-height:1;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.14);color:#fff;border-radius:50%}
 #atur[hidden]{display:none}#pratinjau>div{background:#fff;border-radius:14px;padding:12px;margin-bottom:12px;box-shadow:0 2px 10px rgba(0,72,43,.09)}#pratinjau img{width:100%;border:1px solid #ddd}
+#lembar img{width:100%;border:1px solid #bbb;margin-bottom:10px;background:#fff}#unduhan[hidden]{display:none}
 </style>
 <header><img src="logo.png" alt="" onerror="this.remove()"><div><small>KEMENTERIAN AGAMA REPUBLIK INDONESIA</small><b>Bimbingan Perkawinan</b><span>KUA Kecamatan Wuluhan, Kabupaten Jember</span></div><nav><button id="sinkron" title="Sinkronkan">⟳</button><button id="buka" title="Pengaturan">⚙</button></nav></header>
 <main>
@@ -36,7 +37,7 @@ header>div{flex:1;min-width:0}nav{display:flex;gap:8px}nav button{width:44px;hei
 <label>Tanggal bimbingan<select id="tgl"></select></label>
 <label>Fasilitator<select id="fas"></select></label>
 <details open><summary>Peserta <span id="jumlah"></span></summary><div id="daftar"></div><button id="tambah">+ Tambah pasangan</button> <button id="hapusTgl">Hapus tanggal ini</button></details>
-<button class="u" id="excel">Buat Daftar Hadir (Excel)</button>
+<button class="u" id="lihat">Pratinjau Daftar Hadir</button><div id="lembar"></div><div id="unduhan" hidden><button class="u" id="pdf">Unduh PDF (F4)</button><button class="u" id="excel">Unduh Excel (F4)</button></div>
 <details><summary>Surat Undangan</summary><label>Nomor urut<input type="number" id="urut"></label><label>Tanggal surat<input type="date" id="tanggalSurat"></label><label>Bentuk file<select id="bentuk"><option value="jpg">Gambar (JPG)</option><option value="pdf">PDF</option><option value="docx">Word</option></select></label><button class="u" id="undang">Buat Undangan (semua pasangan)</button></details>
 <div id="pratinjau"></div>
 <div id="pesan"></div>
@@ -63,7 +64,7 @@ const muatExcel = async () => { if (!window.ExcelJS) throw new Error('Butuh inte
   async function cetak(peserta, tglBimbingan, fas) {
     await muatExcel();
     const wb = new ExcelJS.Workbook();
-    const ws = wb.addWorksheet('Daftar Hadir', { pageSetup: { paperSize: 5, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '6:6', margins: { left: .3, right: .3, top: .5, bottom: .5, header: .2, footer: .2 } } });
+    const ws = wb.addWorksheet('Daftar Hadir', { pageSetup: { paperSize: 14, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '6:6', margins: { left: .3, right: .3, top: .5, bottom: .5, header: .2, footer: .2 } } });
     ws.columns = [6, 15, 36, 55, 16, 15, 21, 17, 26, 24].map(width => ({ width }));
     ['DAFTAR HADIR', 'PESERTA BIMBINGAN PERKAWINAN CALON PENGANTIN MANDIRI', rapi(tglBimbingan), 'DI KUA ' + KUA].forEach((t, i) => {
       ws.mergeCells(i + 1, 1, i + 1, 10);
@@ -317,6 +318,53 @@ const muatExcel = async () => { if (!window.ExcelJS) throw new Error('Butuh inte
     } catch (e) { lapor('Gagal: ' + e.message); }
     finally { sedangMembuat = false; }
   }
+// ====== Daftar hadir: halaman F4 mendatar (330 x 215 mm) ======
+let halaman = [];
+const kosongkanLembar = () => { halaman = []; $('lembar').textContent = ''; $('unduhan').hidden = true; };
+async function buatHalaman(s, judulTanggal) {
+  const buat = (tag, teks, gaya) => { const e = document.createElement(tag); if (teks) e.textContent = teks; if (gaya) e.style.cssText = gaya; return e; };
+  const wadah = buat('div', '', 'position:fixed;left:-10000px;top:0');
+  document.body.append(wadah);
+  const semua = [];
+  let isi, badan;
+  const halamanBaru = () => {
+    const h = buat('div', '', 'width:1247px;height:813px;box-sizing:border-box;padding:34px 30px;background:#fff;color:#000;font:12px/1.3 Arial;overflow:hidden');
+    isi = buat('div'); h.append(isi); wadah.append(h); semua.push(h); badan = null;
+  };
+  const tabel = () => {
+    const t = buat('table', '', 'width:100%;border-collapse:collapse;table-layout:fixed');
+    const kepala = t.insertRow();
+    [['No', 32], ['Akad Nikah', 78], ['Nama Lengkap', 190], ['Alamat Lengkap', 290], ['Tempat Lahir', 90], ['Tanggal Lahir', 78], ['NIK', 125], ['No Tlp/Hp', 95], ['Email', 104], ['Tanda Tangan', 105]].forEach(([x, w]) => kepala.append(buat('th', x, 'width:' + w + 'px;border:1px solid #000;padding:6px 3px')));
+    isi.append(t); badan = t;
+  };
+  const penuh = () => isi.offsetHeight > 745;
+  halamanBaru();
+  ['DAFTAR HADIR', 'PESERTA BIMBINGAN PERKAWINAN CALON PENGANTIN MANDIRI', judulTanggal, 'DI KUA ' + KUA].forEach(x => isi.append(buat('div', x, 'text-align:center;font-weight:bold;font-size:16px')));
+  isi.append(buat('div', '', 'height:14px'));
+  const tgl = x => x ? String(x).slice(0, 10).split('-').reverse().join('-') : '';
+  let no = 1;
+  for (const d of s.peserta) {
+    for (const [o, akad] of [[d.suami, tgl(d.akad)], [d.istri, '']]) {
+      if (!badan) tabel();
+      const r = badan.insertRow();
+      [no, akad, o.nama, o.alamat, o.tempat, tgl(o.lahir), o.nik, '', '', no].forEach((v, i) => {
+        const c = r.insertCell(); c.textContent = v;
+        c.style.cssText = 'border:1px solid #000;padding:4px;height:34px;vertical-align:middle;overflow-wrap:anywhere;text-align:' + (i < 2 || (i === 9 && no % 2 === 0) ? 'center' : 'left');
+      });
+      if (penuh()) { r.remove(); halamanBaru(); tabel(); badan.append(r); }
+      no++;
+    }
+  }
+  const ttd = buat('div', '', 'display:flex;justify-content:space-between;margin-top:14px;padding:0 60px');
+  const kolom = (atas, jabatan, nama, nip) => { const k = buat('div'); k.append(buat('div', atas || '\u00a0'), buat('div', jabatan), buat('div', '', 'height:60px'), buat('b', nama), buat('div', 'NIP. ' + nip)); return k; };
+  ttd.append(kolom('', 'Fasilitator', s.nama, s.nip), kolom('Mengetahui,', 'Kepala KUA Kecamatan ' + atur.kua, KEPALA, NIP_KEPALA));
+  isi.append(ttd);
+  if (penuh()) { ttd.remove(); halamanBaru(); isi.append(ttd); }
+  const hasil = [];
+  for (const h of semua) hasil.push(await html2canvas(h, { scale: 2, backgroundColor: '#fff' }));
+  wadah.remove();
+  return hasil;
+}
 const fasilitator = () => atur.fas.split('\n').filter(x => x.trim()).map(x => { const [nama, nip = ''] = x.split(' - '); return { nama: nama.trim(), nip: nip.trim() }; });
 function pakaiAtur() {
   for (const k in BAWAAN) $(k).value = atur[k];
@@ -325,7 +373,7 @@ function pakaiAtur() {
   $('fas').length = 0; fasilitator().forEach((f, i) => $('fas').add(new Option(f.nama, i)));
 }
 const label = k => tanggal(k).toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', timeZone: 'UTC' });
-const simpan = () => { tulisSimpan('bimwin_data', data); sinkron(); };
+const simpan = () => { kosongkanLembar(); tulisSimpan('bimwin_data', data); sinkron(); };
 // ====== Google Sheets: yang dikirim hanya perubahan sejak sinkron terakhir ======
 let terakhirSama = baca('bimwin_sinkron', {}), sibukSinkron = false, ulangi = false;
 const petakan = d => { const h = {}; for (const [tgl, s] of Object.entries(d)) { const { peserta, ...isi } = s; h[tgl] = { isi: JSON.stringify(isi), p: Object.fromEntries(peserta.map(x => [x.no, JSON.stringify(x)])) }; } return h; };
@@ -371,6 +419,7 @@ async function sinkron() {
   if (ulangi) { ulangi = false; sinkron(); }
 }
 function tampil(pilih = $('tgl').value) {
+  kosongkanLembar();
   $('tgl').length = 0;
   Object.keys(data).sort().reverse().forEach(k => $('tgl').add(new Option(label(k), k)));
   if (data[pilih]) $('tgl').value = pilih;
@@ -423,6 +472,7 @@ addEventListener('message', e => {
   muat({ target: { files: [{ name: 'kiriman SIMKAH', text: async () => JSON.stringify(e.data) }] } });
 });
 window.opener?.postMessage('bimwin-siap', ASAL);
+$('fas').onchange = () => kosongkanLembar();
 $('tgl').onchange = () => tampil();
 $('tambah').onclick = () => {
   let k = $('tgl').value;
@@ -437,6 +487,22 @@ const sesiAktif = () => {
   const f = fasilitator()[$('fas').value] || { nama: '', nip: '' };
   Object.assign(s, f, { urut: $('urut').value, tanggalSurat: $('tanggalSurat').value, waktu: atur.waktu }); simpan();
   return s;
+};
+$('lihat').onclick = async () => {
+  const s = sesiAktif();
+  if (!s) return;
+  kosongkanLembar(); lapor('Menyiapkan pratinjau...');
+  try {
+    halaman = await buatHalaman(s, label($('tgl').value).toUpperCase());
+    for (const k of halaman) { const g = document.createElement('img'); g.src = k.toDataURL('image/jpeg', .9); $('lembar').append(g); }
+    $('unduhan').hidden = false;
+    lapor('Periksa pratinjau (' + halaman.length + ' halaman). Kalau sudah benar, unduh.');
+  } catch (e) { lapor('Gagal: ' + e.message + ' (butuh internet)'); }
+};
+$('pdf').onclick = () => {
+  const pdf = new jspdf.jsPDF({ unit: 'mm', format: [330, 215], orientation: 'landscape' });
+  halaman.forEach((k, i) => { if (i) pdf.addPage([330, 215], 'landscape'); pdf.addImage(k.toDataURL('image/jpeg', .92), 'JPEG', 0, 0, 330, 215); });
+  pdf.save('Daftar Hadir Peserta Bimbingan Perkawinan Calon Pengantin Mandiri, ' + label($('tgl').value) + '.pdf');
 };
 $('excel').onclick = async () => { const s = sesiAktif(); if (s) try { await cetak(s.peserta, rapi(label($('tgl').value)), s); } catch (e) { lapor('Gagal: ' + e.message); } };
 $('undang').onclick = () => buatUndangan();
