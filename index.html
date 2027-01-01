@@ -36,6 +36,7 @@ nav button[aria-current]{background:var(--muda);color:var(--hijau);font-weight:8
 #hasil .kartu{width:100%;max-width:420px;margin:0;overflow-wrap:anywhere}#kirimHasil[hidden]{display:none}.u.wa{background:#0b7a43}#kembali{width:100%;margin:0}
 #unduhan{display:grid;grid-template-columns:1fr 1fr;gap:8px}#unduhan .u{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;padding:10px 6px;font-size:13px;line-height:1.25}#unduhan svg{flex:none}
 #massal{margin-top:4px}#massal[hidden],#kirimSemua[hidden]{display:none}#massal .u:last-child{margin-bottom:0}
+.aksi{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.aksi button{margin:0;min-height:48px;padding:8px 6px;font-size:13px;line-height:1.25}
 footer{text-align:center;font-size:12px;color:#6b7d73;padding:18px 0 0}
 #pratinjau>div{background:#fff;border-radius:18px;padding:12px;margin-bottom:12px;box-shadow:0 6px 20px rgba(0,60,40,.08)}#pratinjau img{width:100%;border:1px solid #ddd}
 #lembar img{width:100%;border:1px solid #bbb;margin-bottom:10px;background:#fff}#unduhan[hidden]{display:none}
@@ -306,7 +307,8 @@ const muatExcel = async () => { if (!window.ExcelJS) throw new Error('Butuh inte
       try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') lapor('Gagal membagikan: ' + e.message); }
     };
     lagi.textContent = 'Simpan ke Perangkat'; lagi.onclick = () => unduh(file, file.name);
-    kartu.append(nama, gambar, wa, lagi); $('pratinjau').append(kartu);
+    const baris = document.createElement('div'); baris.className = 'aksi'; baris.append(wa, lagi);
+    kartu.append(nama, gambar, baris); $('pratinjau').append(kartu);
   }
   let sedangMembuat = false;
   async function buatUndangan(daftarPasangan) {
