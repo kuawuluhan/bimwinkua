@@ -41,6 +41,20 @@ nav button[aria-current]{background:var(--muda);color:var(--hijau);font-weight:8
 footer{text-align:center;font-size:12px;color:#6b7d73;padding:18px 0 0}
 #pratinjau>div{background:#fff;border-radius:18px;padding:12px;margin-bottom:12px;box-shadow:0 6px 20px rgba(0,60,40,.08)}#pratinjau img{width:100%;border:1px solid #ddd}
 #lembar img{width:100%;border:1px solid #bbb;margin-bottom:10px;background:#fff}#unduhan[hidden]{display:none}
+/* Layar lebar (komputer): menu di kiri, isi memenuhi layar */
+@media(min-width:900px){
+header,main{margin-left:210px}header{padding:24px 32px 56px}main{max-width:none;padding:0 32px 32px}
+nav{top:0;right:auto;width:210px;flex-direction:column;justify-content:flex-start;gap:6px;padding:24px 12px;border-top:0;border-right:1px solid var(--garis)}
+nav button{flex:none;max-width:none;text-align:left;padding:10px 16px;font-size:14px}
+#hal-peserta>.kartu{display:grid;grid-template-columns:1fr 1fr;gap:16px}#hal-peserta .kartu select{margin-bottom:0}
+#cari{max-width:480px}#daftar{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:0 12px;align-items:start}#daftar:empty{display:block}
+#hal-dokumen:not([hidden]),#hal-data:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:start}
+#pratinjau,#sertifikat{grid-column:1/-1}
+#pratinjau,#daftarSert{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:0 12px;align-items:start}
+#sertifikat>.aksi{max-width:480px}
+#hal-atur details{columns:2 360px;column-gap:28px}#hal-atur summary{column-span:all}#hal-atur label{break-inside:avoid}
+#pesan{bottom:16px}
+}
 </style>
 <header><img src="logo.png" alt="" onerror="this.remove()"><div><small>KEMENTERIAN AGAMA REPUBLIK INDONESIA</small><b>Bimbingan Perkawinan</b><span>KUA Kecamatan Wuluhan, Kabupaten Jember</span></div><button id="sinkron">Sinkronkan</button></header>
 <main>
