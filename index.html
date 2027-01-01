@@ -342,9 +342,19 @@ async function sinkron() {
   }
   for (const [tgl, s] of Object.entries(terakhirSama)) for (const no of Object.keys(s.p)) if (!kirim[tgl]?.p[no]) hapus.push({ tgl, no });
   try {
-    const res = await fetch(g.url, { method: 'POST', body: JSON.stringify({ sandi: g.sandi, ubah, hapus, meta }) });
+    const res = await fetch(g.url, { method: 'POST', body: JSON.stringify({ sandi: g.sandi, ubah, hapus, meta, versiFormat: baca('bimwin_versi', ''),
+      atur: baca('bimwin_atur_kirim', false) ? atur : undefined,
+      format: baca('bimwin_format_kirim', false) ? localStorage.getItem(KUNCI_SURAT) : undefined }) });
     const j = await res.json();
     if (j.galat) throw new Error(j.galat);
+    if (j.atur === undefined) throw new Error('Code.gs di Apps Script belum diperbarui');
+    // perangkat pertama yang punya isian mengunggahnya; yang lain mengambil
+    if (baca('bimwin_atur_kirim', false)) tulisSimpan('bimwin_atur_kirim', false);
+    else if (j.atur) { if (JSON.stringify(j.atur) !== JSON.stringify(atur)) { Object.assign(atur, j.atur); tulisSimpan('bimwin_atur', atur); pakaiAtur(); tampil(); } }
+    else if (atur.fas) { tulisSimpan('bimwin_atur_kirim', true); ulangi = true; }
+    if (baca('bimwin_format_kirim', false)) { tulisSimpan('bimwin_format_kirim', false); tulisSimpan('bimwin_versi', j.versiFormat); }
+    else if (j.format) { localStorage.setItem(KUNCI_SURAT, j.format); tulisSimpan('bimwin_versi', j.versiFormat); }
+    else if (!j.versiFormat && localStorage.getItem(KUNCI_SURAT)) { tulisSimpan('bimwin_format_kirim', true); ulangi = true; }
     // jika ada perubahan selama menunggu, jangan ditimpa: kirim ulang dulu
     if (JSON.stringify(petakan(data)) !== JSON.stringify(kirim)) ulangi = true;
     else {
@@ -431,8 +441,8 @@ const sesiAktif = () => {
 $('excel').onclick = async () => { const s = sesiAktif(); if (s) try { await cetak(s.peserta, rapi(label($('tgl').value)), s); } catch (e) { lapor('Gagal: ' + e.message); } };
 $('undang').onclick = () => buatUndangan();
 $('simpanAtur').onclick = () => { for (const k in BAWAAN) atur[k] = $(k).value.trim() || BAWAAN[k];
-  Object.assign(atur, { fas: $('sFas').value, kepala: $('sKepala').value, nip: $('sNip').value, kua: $('sKua').value, kode: $('sKode').value }); tulisSimpan('bimwin_atur', atur); pakaiAtur(); tampil(); lapor('Pengaturan disimpan.'); };
-$('format').onchange = e => { const r = new FileReader(); r.onload = () => { try { localStorage.setItem(KUNCI_SURAT, r.result.split(',')[1]); lapor('Format undangan diganti.'); } catch (err) { lapor('File terlalu besar.'); } }; if (e.target.files[0]) r.readAsDataURL(e.target.files[0]); };
+  Object.assign(atur, { fas: $('sFas').value, kepala: $('sKepala').value, nip: $('sNip').value, kua: $('sKua').value, kode: $('sKode').value }); tulisSimpan('bimwin_atur', atur); tulisSimpan('bimwin_atur_kirim', true); pakaiAtur(); tampil(); sinkron(); lapor('Pengaturan disimpan.'); };
+$('format').onchange = e => { const r = new FileReader(); r.onload = () => { try { localStorage.setItem(KUNCI_SURAT, r.result.split(',')[1]); tulisSimpan('bimwin_format_kirim', true); sinkron(); lapor('Format undangan diganti.'); } catch (err) { lapor('File terlalu besar.'); } }; if (e.target.files[0]) r.readAsDataURL(e.target.files[0]); };
 $('cadang').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ sesi: data })])); a.download = 'cadangan-bimwin.json'; a.click(); };
 $('buka').onclick = () => { $('atur').hidden = !$('atur').hidden; scrollTo(0, 0); };
 $('sinkron').onclick = () => baca('bimwin_sheets', null) ? sinkron() : lapor('Isi dulu pengaturan Google Sheets.');
